@@ -38,6 +38,7 @@
 #include "inlines/eval_low27.h"
 #include "inlines/eval_joker_low.h"
 #include "inlines/eval_omaha.h"
+#include "inlines/eval_shortdeck.h"
 #include "deck_std.h"
 #include "rules_std.h"
 
@@ -58,7 +59,9 @@ static enum_gameparams_t enum_gameparams[] = {
   { game_5draw8,    0,  5,  0, 1, 1, "5-card Draw Hi/Low 8-or-better with joker" },
   { game_5drawnsq,  0,  5,  0, 1, 1, "5-card Draw Hi/Low no qualifier with joker" },
   { game_lowball,   0,  5,  0, 1, 0, "5-card Draw A-5 Lowball with joker" },
-  { game_lowball27, 0,  5,  0, 1, 0, "5-card Draw 2-7 Lowball" }
+  { game_lowball27, 0,  5,  0, 1, 0, "5-card Draw 2-7 Lowball" },
+  { game_shortdeck, 2,  2,  5, 0, 1, "Short Deck Holdem Hi, straight beats trips" },
+  { game_shortdeck_trips, 2, 2, 5, 0, 1, "Short Deck Holdem Hi, trips beat straight" }
 };
 
 /* INNER_LOOP is executed in every iteration of the combinatorial enumerator
@@ -198,6 +201,18 @@ static enum_gameparams_t enum_gameparams[] = {
     err = 0;								\
   })
 
+#define INNER_LOOP_SHORTDECK						\
+  INNER_LOOP({								\
+    StdDeck_CardMask _hand;						\
+    StdDeck_CardMask _finalBoard;					\
+    StdDeck_CardMask_OR(_finalBoard, board, sharedCards);		\
+    StdDeck_CardMask_OR(_hand, pockets[i], _finalBoard);		\
+    hival[i] = StdDeck_ShortDeck_EVAL_N(_hand, 7,			\
+                                        game == game_shortdeck_trips);	\
+    loval[i] = LowHandVal_NOTHING;					\
+    err = 0;								\
+  })
+
 #define INNER_LOOP_HOLDEM8						\
   INNER_LOOP({								\
     StdDeck_CardMask _hand;						\
@@ -321,6 +336,8 @@ enumExhaustive(enum_game_t game, StdDeck_CardMask pockets[],
     enum_ordering_mode_t mode;
     switch (game) {
     case game_holdem:
+    case game_shortdeck:
+    case game_shortdeck_trips:
     case game_omaha:
     case game_7stud:
     case game_5draw:
@@ -361,6 +378,25 @@ enumExhaustive(enum_game_t game, StdDeck_CardMask pockets[],
       return 1;
     }
 
+  } else if (game == game_shortdeck || game == game_shortdeck_trips) {
+    StdDeck_CardMask sharedCards;
+    StdDeck_CardMask missing = StdDeck_ShortDeck_MISSING();
+    StdDeck_CardMask_OR(dead, dead, missing);
+    if (nboard == 0) {
+      DECK_ENUMERATE_5_CARDS_D(StdDeck, sharedCards, dead,
+                               INNER_LOOP_SHORTDECK);
+    } else if (nboard == 3) {
+      DECK_ENUMERATE_2_CARDS_D(StdDeck, sharedCards, dead,
+                               INNER_LOOP_SHORTDECK);
+    } else if (nboard == 4) {
+      DECK_ENUMERATE_1_CARDS_D(StdDeck, sharedCards, dead,
+                               INNER_LOOP_SHORTDECK);
+    } else if (nboard == 5) {
+      StdDeck_CardMask_RESET(sharedCards);
+      INNER_LOOP_SHORTDECK;
+    } else {
+      return 1;
+    }
   } else if (game == game_holdem8) {
     StdDeck_CardMask sharedCards;
     if (nboard == 0) {
@@ -533,6 +569,8 @@ enumSample(enum_game_t game, StdDeck_CardMask pockets[],
     enum_ordering_mode_t mode;
     switch (game) {
     case game_holdem:
+    case game_shortdeck:
+    case game_shortdeck_trips:
     case game_omaha:
     case game_7stud:
     case game_5draw:
@@ -567,6 +605,20 @@ enumSample(enum_game_t game, StdDeck_CardMask pockets[],
     } else {
       StdDeck_CardMask_RESET(sharedCards);
       INNER_LOOP_HOLDEM;
+      return 1;
+    }
+
+  } else if (game == game_shortdeck || game == game_shortdeck_trips) {
+    StdDeck_CardMask sharedCards;
+    StdDeck_CardMask missing = StdDeck_ShortDeck_MISSING();
+    StdDeck_CardMask_OR(dead, dead, missing);
+    numCards = 5 - nboard;
+    if (numCards > 0) {
+      DECK_MONTECARLO_N_CARDS_D(StdDeck, sharedCards, dead, numCards,
+                                niter, INNER_LOOP_SHORTDECK);
+    } else {
+      StdDeck_CardMask_RESET(sharedCards);
+      INNER_LOOP_SHORTDECK;
       return 1;
     }
 
