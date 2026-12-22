@@ -43,6 +43,8 @@ typedef enum {
   game_5drawnsq,
   game_lowball,
   game_lowball27,
+  game_shortdeck,	/* 6+ hold'em, a straight beats three of a kind */
+  game_shortdeck_trips,	/* 6+ hold'em, three of a kind beats a straight */
   game_NUMGAMES
 } enum_game_t;
 
