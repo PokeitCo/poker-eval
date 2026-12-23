@@ -53,13 +53,13 @@ StdDeck_Lowball27_EVAL_N( StdDeck_CardMask cards, int n_cards )
   if (n_ranks >= 5) {
     uint32 suit;
     for(suit = 0; suit < StdDeck_Suit_COUNT; suit++) {
-      if(nBitsTable[suit] >= 5) {
-        if(straightTable[suit] && straightTable[suit] != StdDeck_Rank_5) {
+      if(nBitsTable[suits[suit]] >= 5) {
+        if(straightTable[suits[suit]] && straightTable[suits[suit]] != StdDeck_Rank_5) {
           return HandVal_HANDTYPE_VALUE(StdRules_HandType_STFLUSH)
-            + HandVal_TOP_CARD_VALUE(straightTable[suit]);
+            + HandVal_TOP_CARD_VALUE(straightTable[suits[suit]]);
         } else {
           retval = HandVal_HANDTYPE_VALUE(StdRules_HandType_FLUSH) 
-            + topFiveCardsTable[suit];
+            + topFiveCardsTable[suits[suit]];
         }
       }
       if(retval) break;
@@ -208,6 +208,50 @@ StdDeck_Lowball27_EVAL_N( StdDeck_CardMask cards, int n_cards )
 #undef SH
 #undef SD
 #undef SS
+
+/*
+ * The best (lowest) 2-7 hand that can be made with five of the cards, for 2-7
+ * razz. StdDeck_Lowball27_EVAL_N can't tell: out of more than five cards it
+ * finds the highest hand. The five cards are stored in best, unless that is
+ * NULL.
+ */
+static inline HandVal
+StdDeck_Lowball27_BEST( StdDeck_CardMask cards, StdDeck_CardMask *best )
+{
+  StdDeck_CardMask card[StdDeck_N_CARDS], h1, h2, h3, h4, h5, best_hand;
+  HandVal value, best_value = 0xFFFFFFFF;
+  int n = 0, i, a, b, c, d, e;
+
+  for (i = 0; i < StdDeck_N_CARDS; i++)
+    if (StdDeck_CardMask_CARD_IS_SET(cards, i))
+      card[n++] = StdDeck_MASK(i);
+
+  StdDeck_CardMask_RESET(best_hand);
+  for (a = 0; a < n; a++) {
+    h1 = card[a];
+    for (b = a + 1; b < n; b++) {
+      StdDeck_CardMask_OR(h2, h1, card[b]);
+      for (c = b + 1; c < n; c++) {
+        StdDeck_CardMask_OR(h3, h2, card[c]);
+        for (d = c + 1; d < n; d++) {
+          StdDeck_CardMask_OR(h4, h3, card[d]);
+          for (e = d + 1; e < n; e++) {
+            StdDeck_CardMask_OR(h5, h4, card[e]);
+            value = StdDeck_Lowball27_EVAL_N(h5, 5);
+            if (value < best_value) {
+              best_value = value;
+              best_hand = h5;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (best)
+    *best = best_hand;
+  return best_value;
+}
 
 #endif
 

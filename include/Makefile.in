@@ -247,6 +247,7 @@ nobase_pkginclude_HEADERS = \
 	handval.h \
 	handval_low.h \
 	inlines/eval.h \
+	inlines/eval_badugi.h \
 	inlines/eval_astud.h \
 	inlines/eval_joker.h \
 	inlines/eval_joker_low.h \
